@@ -1,3 +1,4 @@
+
 name: Deploy ssh portfolio
 
 on:
@@ -11,32 +12,26 @@ concurrency:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, runnerd]
 
     steps:
-      - name: Deploy to Raspberry Pi
-        uses: appleboy/ssh-action@v1.2.0
-        with:
-          host: ${{ secrets.PI_HOST }}
-          username: ${{ secrets.PI_USER }}
-          key: ${{ secrets.PI_SSH_KEY }}
-          port: ${{ secrets.PI_PORT }}
-          script: |
-            set -e
-            cd /home/xalonious/projects/portfolio-a-la-ssh
+      - name: Deploy
+        run: |
+          set -e
+          cd /home/xalonious/projects/portfolio-a-la-ssh
 
-            pm2 stop portfolio-ssh || true
-            pm2 flush portfolio-ssh || true
+          pm2 stop portfolio-ssh || true
+          pm2 flush portfolio-ssh || true
 
-            git fetch origin main
-            git reset --hard origin/main
-            git clean -fd
+          git fetch origin main
+          git reset --hard origin/main
+          git clean -fd
 
-            rm -rf dist
-            go build -o dist/portfolio-ssh . && cp .env host_ed25519 host_ed25519.pub dist/
+          rm -rf dist
+          go build -o dist/portfolio-ssh . && cp .env host_ed25519 host_ed25519.pub dist/
 
-            pm2 start portfolio-ssh
-            pm2 save
+          pm2 start portfolio-ssh
+          pm2 save
 
       - name: Notify Discord — success
         if: success()
