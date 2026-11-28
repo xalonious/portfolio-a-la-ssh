@@ -3,6 +3,8 @@ package ui
 import (
 	"fmt"
 	"strings"
+
+	"github.com/charmbracelet/lipgloss"
 )
 
 func (m Model) renderFooter() string {
@@ -28,11 +30,31 @@ func (m Model) renderFooter() string {
 	}
 
 	pairs = append(pairs, footerKey("q")+" quit")
-	hint := strings.Join(pairs, strings.Repeat(" ", 4))
-	if m.scrollOffset > 0 {
-		hint = fmt.Sprintf("%s  scrolled +%d", hint, m.scrollOffset)
+	width := m.width - 4
+	hint := strings.Join(pairs, "    ")
+	if lipgloss.Width(hint) > width {
+		hint = strings.Join(pairs, " ")
 	}
-	return footerStyle.Render(hint)
+
+	privacy := terminalLink("https://"+m.portfolio.Domain+"/privacy", "Privacy policy")
+	linkStart := width - lipgloss.Width(privacy)
+	singleLine := lipgloss.Width(hint)+2 <= linkStart
+	hintLimit := width
+	if singleLine {
+		hintLimit = linkStart - 2
+	}
+
+	if m.scrollOffset > 0 {
+		withScroll := fmt.Sprintf("%s  scrolled +%d", hint, m.scrollOffset)
+		if lipgloss.Width(withScroll) <= hintLimit {
+			hint = withScroll
+		}
+	}
+
+	if singleLine {
+		return footerStyle.Render(hint) + strings.Repeat(" ", linkStart-lipgloss.Width(hint)) + privacy
+	}
+	return footerStyle.Render(hint) + "\n" + strings.Repeat(" ", linkStart) + privacy
 }
 
 func footerKey(key string) string {

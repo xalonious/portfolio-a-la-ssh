@@ -55,6 +55,6 @@ var Data = Portfolio{
 		{Label: "Web", URL: "https://whoisxander.dev"},
 		{Label: "Email", URL: "mailto:contact@whoisxander.dev"},
 		{Label: "GitHub", URL: "https://github.com/xalonious"},
-		{Label: "Discord", URL: "https://discordid.netlify.app/?id=531484240114876416"},
+		{Label: "LinkedIn", URL: "https://www.linkedin.com/in/xander-lauwens-b42898241/"},
 	},
 }

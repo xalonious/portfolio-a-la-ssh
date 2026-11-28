@@ -81,7 +81,8 @@ func (m Model) renderNarrowLayout(header, tabs string, bodyHeight int) string {
 
 func (m Model) paintViewport(body string) string {
 	lines := strings.Split(body, "\n")
-	bodyHeight := m.height - 1
+	footerLines := strings.Split(m.renderFooter(), "\n")
+	bodyHeight := m.height - len(footerLines)
 	if bodyHeight < 1 {
 		bodyHeight = 1
 	}
@@ -96,6 +97,8 @@ func (m Model) paintViewport(body string) string {
 		lines[i] = paintLine(line, m.width)
 	}
 
-	lines = append(lines, paintLine("  "+m.renderFooter(), m.width))
+	for _, line := range footerLines {
+		lines = append(lines, paintLine("  "+line, m.width))
+	}
 	return strings.Join(lines, "\n") + "\x1b[0m"
 }

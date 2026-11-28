@@ -227,7 +227,9 @@ func (m Model) renderContact(width int) string {
 	b.WriteString("\n\n")
 
 	for _, link := range m.portfolio.Contact {
-		b.WriteString(fmt.Sprintf("  %-8s %s\n\n", labelStyle.Render(link.Label+":"), terminalLink(link.URL, link.URL)))
+		prefix := fmt.Sprintf("  %-8s ", labelStyle.Render(link.Label+":"))
+		label := truncate(link.URL, width-lipgloss.Width(prefix))
+		b.WriteString(prefix + terminalLink(link.URL, label) + "\n\n")
 	}
 	return b.String()
 }
