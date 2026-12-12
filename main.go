@@ -69,6 +69,10 @@ func main() {
 	if err != nil {
 		log.Fatalf("could not create SSH server: %v", err)
 	}
+	server.SessionRequestCallback = func(session ssh.Session, requestType string) bool {
+		_, _, hasPTY := session.Pty()
+		return requestType == "shell" && hasPTY
+	}
 
 	done := make(chan os.Signal, 1)
 	signal.Notify(done, os.Interrupt, syscall.SIGINT, syscall.SIGTERM)
@@ -145,9 +149,8 @@ func connectionLogger(recorder connectionRecorder) wish.Middleware {
 				term,
 			)
 
-			_, _, interactive := session.Pty()
 			ctx := session.Context()
-			if recorder != nil && tracked && interactive && len(session.Command()) == 0 && session.Subsystem() == "" && ctx.Err() == nil {
+			if recorder != nil && tracked && ctx.Err() == nil {
 				key := recordedSessionKey{session: session}
 				ctx.Lock()
 				first := ctx.Value(key) == nil
