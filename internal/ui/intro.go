@@ -1,55 +1,56 @@
 package ui
 
 import (
+	"math"
 	"sort"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
 )
 
-func (m Model) renderIntro() string {
-	w := max(m.width, 42)
-	h := max(m.height, 14)
+const introTitlePhase = 0.46
 
-	if w < 58 || h < 18 {
-		return m.renderCompactIntro(w, h)
-	}
-
-	title := introTitle(m.frame)
-	cat := renderMascot(m.frame)
-	meta := dimStyle.Render("@xalonious / whoisxander.dev")
-	prompt := introPrompt(m.frame)
-
-	placements := make([][]introPlacement, h)
-	blockHeight := lipgloss.Height(title) + lipgloss.Height(cat) + 5
-	top := max(1, h/2-blockHeight/2)
-
-	lines := make([]string, h)
-	paintIntroConstellation(placements, w, h, m.frame)
-	putIntroBlock(placements, w, top, title)
-	putIntroBlock(placements, w, top+lipgloss.Height(title), meta)
-	putIntroBlock(placements, w, top+lipgloss.Height(title)+2, cat)
-	putIntroBlock(placements, w, top+lipgloss.Height(title)+lipgloss.Height(cat)+4, prompt)
-
-	for i := range lines {
-		lines[i] = paintLine(renderIntroLine(w, placements[i]), w)
-	}
-	return strings.Join(lines, "\n") + "\x1b[0m"
+var introBanner = []string{
+	"X   X  AAA  N   N DDDD  EEEEE RRRR ",
+	" X X  A   A NN  N D   D E     R   R",
+	"  X   AAAAA N N N D   D EEEE  RRRR ",
+	" X X  A   A N  NN D   D E     R R  ",
+	"X   X A   A N   N DDDD  EEEEE R  RR",
 }
 
-func (m Model) renderCompactIntro(width, height int) string {
-	lines := make([]string, height)
+func (m Model) renderIntro() string {
+	width, height := m.width, m.height
+	progress := 1.0
+	if !m.motion.started.IsZero() {
+		progress = m.motion.progress
+	}
 	placements := make([][]introPlacement, height)
+	prompt := introPrompt(m.frame, width)
 
-	title := introCompactTitle(m.frame)
-	cat := renderMascot(m.frame)
-	prompt := introPrompt(m.frame)
+	switch {
+	case width >= 58 && height >= 19:
+		top := max(1, (height-18)/2)
+		title := introTitle(m.frame, math.Min(1, progress/introTitlePhase))
+		putIntroBlock(placements, width, top, title)
+		putIntroBlock(placements, width, top+5, dimStyle.Render("@"+m.portfolio.Handle+" / "+m.portfolio.Domain))
+		putIntroBlock(placements, width, top+7, introMascot(m.frame))
+		putIntroBlock(placements, width, top+17, prompt)
+		paintIntroOrbit(placements, width, float64(top+2), float64(len(introBanner[0]))/2+11, 4.3, progress)
+		paintIntroConstellation(placements, width, height, m.frame)
+	case width >= 24 && height >= 12:
+		top := (height - 12) / 2
+		putIntroBlock(placements, width, top, introCompactTitle(m.frame))
+		putIntroBlock(placements, width, top+2, introMascot(m.frame))
+		putIntroBlock(placements, width, top+11, prompt)
+		paintIntroOrbit(placements, width, float64(top)+0.5, 14, 1.5, progress)
+	default:
+		if width >= 6 && height >= 3 {
+			putIntroBlock(placements, width, height/2-1, introCompactTitle(m.frame))
+		}
+		putIntroBlock(placements, width, min(height-1, height/2+1), prompt)
+	}
 
-	top := max(1, height/2-4)
-	putIntroBlock(placements, width, top, title)
-	putIntroBlock(placements, width, top+1, cat)
-	putIntroBlock(placements, width, top+8, prompt)
-
+	lines := make([]string, height)
 	for i := range lines {
 		lines[i] = paintLine(renderIntroLine(width, placements[i]), width)
 	}
@@ -61,18 +62,11 @@ type introPlacement struct {
 	text string
 }
 
-func introTitle(frame int) string {
-	title := []string{
-		"X   X  AAA  N   N DDDD  EEEEE RRRR ",
-		" X X  A   A NN  N D   D E     R   R",
-		"  X   AAAAA N N N D   D EEEE  RRRR ",
-		" X X  A   A N  NN D   D E     R R  ",
-		"X   X A   A N   N DDDD  EEEEE R  RR",
-	}
-
+func introTitle(frame int, progress float64) string {
 	var b strings.Builder
-	glowCol := frame % len(title[0])
-	for y, line := range title {
+	glowCol := frame % len(introBanner[0])
+	center := len(introBanner[0]) / 2
+	for y, line := range introBanner {
 		if y > 0 {
 			b.WriteByte('\n')
 		}
@@ -82,7 +76,19 @@ func introTitle(frame int) string {
 				continue
 			}
 			style := accentStyle
-			if abs(x-glowCol) <= 1 {
+			if progress < 1 {
+				edge := int(progress*float64(center+10)) - y/2
+				distance := abs(x - center)
+				switch {
+				case distance > edge+2:
+					b.WriteByte(' ')
+					continue
+				case distance > edge:
+					ch, style = '·', dimStyle
+				case distance >= edge-1:
+					style = labelStyle
+				}
+			} else if abs(x-glowCol) <= 1 {
 				style = labelStyle
 			}
 			b.WriteString(style.Render(string(ch)))
@@ -98,55 +104,63 @@ func introCompactTitle(frame int) string {
 	return labelStyle.Render("Xander")
 }
 
-func introPrompt(frame int) string {
-	key := labelStyle.Render("enter")
-	text := dimStyle.Render(" open portfolio")
+func introPrompt(frame, width int) string {
+	key := "enter"[:min(width, len("enter"))]
+	style := labelStyle
 	if (frame/7)%2 == 1 {
-		key = accentStyle.Render("enter")
+		style = accentStyle
 	}
-	return key + text
+	if width < len("enter open portfolio") {
+		return style.Render(key)
+	}
+	return style.Render(key) + dimStyle.Render(" open portfolio")
+}
+
+func paintIntroOrbit(lines [][]introPlacement, width int, centerY, radiusX, radiusY, progress float64) {
+	const pass = 0.85
+	centerX := float64(width-1) / 2
+	radiusX = math.Min(radiusX, centerX-1)
+	for comet := range 2 {
+		head := sparkStyle.Render("✶")
+		if comet == 1 {
+			head = accentStyle.Render("✦")
+		}
+		for trail := range 9 {
+			age := progress - float64(trail)*0.018
+			if age < 0 || age >= pass {
+				continue
+			}
+			angle := 2*math.Pi*age/pass + float64(comet)*math.Pi - 0.22
+			sin, cos := math.Sincos(angle)
+			ry := radiusY
+			if sin < 0 {
+				ry = math.Min(ry, centerY)
+			}
+			x := int(math.Round(centerX + radiusX*cos))
+			y := int(math.Round(centerY + ry*sin + cos*0.55))
+			if y < 0 || y >= len(lines) {
+				continue
+			}
+			glyph := dimStyle.Render("·")
+			switch {
+			case trail == 0:
+				glyph = head
+			case trail < 4:
+				glyph = accentStyle.Render("∙")
+			}
+			lines[y] = append(lines[y], introPlacement{x: x, text: glyph})
+		}
+	}
 }
 
 func paintIntroConstellation(lines [][]introPlacement, width, height, frame int) {
-	centerX := width / 2
-	centerY := height / 2
-	size := min(width/4, height/2)
-	if size < 6 {
-		size = 6
-	}
-
-	for i := -size; i <= size; i += 2 {
-		for _, x := range []int{centerX + i, centerX - i} {
-			y := centerY + i/2
-			if x < 1 || x >= width-1 || y < 1 || y >= height-1 {
-				continue
-			}
-			if introHash(i, frame/6, x, 31)%100 > 34 {
-				continue
-			}
-			ch := "."
-			style := dimStyle
-			if introHash(i, frame/4, x, 47)%7 == 0 {
-				ch = "*"
-				style = accentStyle
-			}
-			lines[y] = append(lines[y], introPlacement{x: x, text: style.Render(ch)})
-		}
-	}
-
-	for i := 0; i < 12; i++ {
-		x := introHash(i, frame/9, 0, 11) % width
-		y := introHash(i, frame/11, 0, 23) % height
-		if y >= len(lines) || introHash(i, frame/5, 0, 59)%100 > 42 {
-			continue
-		}
-
-		ch := "."
-		if (i+frame/4)%8 == 0 {
-			ch = "*"
-		}
+	for i := 0; i < min(52, width*height/36); i++ {
+		x := 1 + introHash(i, 0, 0, 11)%(width-2)
+		y := 1 + introHash(i, 0, 0, 23)%(height-2)
+		ch := "·"
 		style := dimStyle
-		if (i+frame/3)%6 == 0 {
+		if (i+frame/4)%12 == 0 {
+			ch = "✦"
 			style = accentStyle
 		}
 		lines[y] = append(lines[y], introPlacement{x: x, text: style.Render(ch)})
@@ -154,16 +168,12 @@ func paintIntroConstellation(lines [][]introPlacement, width, height, frame int)
 }
 
 func putIntroBlock(lines [][]introPlacement, width, y int, block string) {
-	if y < 0 || y >= len(lines) {
-		return
-	}
-	for i, line := range strings.Split(block, "\n") {
+	x := max(0, (width-lipgloss.Width(block))/2)
+	for i, text := range strings.Split(block, "\n") {
 		row := y + i
-		if row < 0 || row >= len(lines) {
-			continue
+		if row >= 0 && row < len(lines) && text != "" {
+			lines[row] = append(lines[row], introPlacement{x: x, text: text})
 		}
-		x := max(0, (width-lipgloss.Width(line))/2)
-		lines[row] = append(lines[row], introPlacement{x: x, text: line})
 	}
 }
 

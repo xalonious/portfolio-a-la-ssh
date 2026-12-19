@@ -53,6 +53,12 @@ func (m Model) renderProjects(width int) string {
 	var b strings.Builder
 	b.WriteString(sectionTitle("Selected work"))
 	b.WriteString("\n")
+	if m.loadProjects != nil {
+		pulse := [...]string{"▄▂▁", "▂▄▂", "▁▂▄", "▁▁▂", "▁▁▁", "▂▁▁"}
+		b.WriteString(dimStyle.Render("Loading published projects") + " " + accentStyle.Render(pulse[(m.frame/2)%len(pulse)]))
+		return b.String()
+	}
+
 	b.WriteString(dimStyle.Render("Everything I've built over the years. Each one taught me something new."))
 	b.WriteString("\n\n")
 
@@ -128,34 +134,7 @@ func (m *Model) clampScrollOffset() {
 }
 
 func (m Model) contentMetrics() (int, int) {
-	header := m.renderHeader()
-	tabs := m.renderTabs()
-
-	used := lipgloss.Height(header) + lipgloss.Height(tabs)
-	bodyHeight := m.height - used - 2
-	if bodyHeight < 6 {
-		bodyHeight = 6
-	}
-
-	contentOuterWidth := m.width - 10
-	if m.width >= 82 {
-		contentOuterWidth = m.width - 22 - 2 - 5
-		if contentOuterWidth < 42 {
-			contentOuterWidth = 42
-		}
-	}
-
-	innerWidth := contentOuterWidth - 6
-	if innerWidth < 24 {
-		innerWidth = 24
-	}
-
-	visibleLines := bodyHeight - 4
-	if visibleLines < 1 {
-		visibleLines = 1
-	}
-
-	return innerWidth, visibleLines
+	return m.panelWidth(), m.panelHeight(m.renderHeader(), m.renderTabs()) - 4
 }
 
 func (m Model) projectLineRange(width, index int) (int, int) {

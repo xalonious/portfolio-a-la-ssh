@@ -48,6 +48,8 @@ var (
 			Foreground(theme.primary).
 			Bold(true)
 
+	sparkStyle = labelStyle.Foreground(lipgloss.Color("#F6CF8D"))
+
 	contentStyle = lipgloss.NewStyle().
 			Border(lipgloss.RoundedBorder()).
 			BorderForeground(theme.border).
@@ -65,7 +67,7 @@ var (
 	inactiveTabStyle = lipgloss.NewStyle().
 				Foreground(theme.dim).
 				Background(theme.background).
-				Padding(0, 1).
+				Padding(0, 2).
 				MarginRight(1)
 
 	selectedStyle = lipgloss.NewStyle().

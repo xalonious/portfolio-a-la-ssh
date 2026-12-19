@@ -7,12 +7,12 @@ import (
 )
 
 func (m Model) renderHeader() string {
-	if m.width < 62 {
-		return lipgloss.JoinVertical(
+	if m.width < 62 || m.height < 16 {
+		return m.withHeaderMascot(lipgloss.JoinVertical(
 			lipgloss.Left,
 			titleStyle.Render("Xander")+" "+dimStyle.Render("@"+m.portfolio.Handle),
 			eyebrowStyle.Render(m.portfolio.Role),
-		)
+		))
 	}
 
 	banner := []string{
@@ -46,7 +46,22 @@ func (m Model) renderHeader() string {
 		}
 	}
 
-	return lipgloss.JoinVertical(lipgloss.Left, left, meta)
+	return m.withHeaderMascot(lipgloss.JoinVertical(lipgloss.Left, left, meta))
+}
+
+func (m Model) withHeaderMascot(header string) string {
+	if m.hasMascotSidebar() {
+		return header
+	}
+	rows := strings.Split(header, "\n")
+	ears, face := m.motion.miniMascot()
+	for i, art := range []string{ears, face} {
+		gap := m.width - 3 - lipgloss.Width(rows[i]) - lipgloss.Width(art)
+		if gap > 0 {
+			rows[i] += strings.Repeat(" ", gap) + art
+		}
+	}
+	return strings.Join(rows, "\n")
 }
 
 func (m Model) renderPresenceLine(width int) string {
@@ -103,23 +118,4 @@ func (m Model) presenceHasDetail() bool {
 		return true
 	}
 	return m.presence.FirstVisibleActivity() != nil
-}
-
-func (m Model) renderTabs() string {
-	names := make([]string, len(tabs))
-	for i, tab := range tabs {
-		name := tab.Full
-		if m.width < 64 {
-			name = tab.Short
-		}
-		if m.width < 46 {
-			name = strings.ToUpper(name[:1])
-		}
-		if section(i) == m.active {
-			names[i] = activeTabStyle.Render(name)
-		} else {
-			names[i] = inactiveTabStyle.Render(name)
-		}
-	}
-	return lipgloss.JoinHorizontal(lipgloss.Top, names...)
 }

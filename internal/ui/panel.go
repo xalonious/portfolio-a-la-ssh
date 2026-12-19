@@ -10,42 +10,31 @@ import (
 
 var ansiPattern = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]`)
 
-func (m Model) renderPanel(content string, width, lines, totalHeight int) string {
-	if totalHeight < 5 {
-		totalHeight = 5
-	}
-	innerWidth := width
-	innerLines := totalHeight - 4
-	if innerLines < 1 {
-		innerLines = 1
+func (m Model) renderPanel(width, height int) string {
+	visibleLines := height - 4
+	content := m.renderContent(width)
+	contentLines := strings.Split(applyScroll(content, m.scrollOffset, visibleLines), "\n")
+	top := borderLine("╭", "╮", width)
+	moving := !m.motion.started.IsZero()
+	if moving {
+		top = m.motion.sweepBorder(width)
 	}
 
-	contentLines := strings.Split(fitLines(content, innerLines), "\n")
-	top := borderLine("╭", "╮", innerWidth)
-	bottom := m.panelBottomBorder(innerWidth, innerLines)
-
-	rows := make([]string, 0, totalHeight)
+	rows := make([]string, 0, height)
 	rows = append(rows, top)
-	rows = append(rows, panelRow("", innerWidth))
-	for _, line := range contentLines {
-		rows = append(rows, panelRow(line, innerWidth))
+	rows = append(rows, panelRow("", width))
+	for row, line := range contentLines {
+		if moving {
+			line = m.motion.sweepRow(line, row, width, visibleLines)
+		}
+		rows = append(rows, panelRow(line, width))
 	}
-	rows = append(rows, panelRow("", innerWidth))
-	rows = append(rows, bottom)
-
-	if len(rows) > totalHeight {
-		rows = rows[:totalHeight-1]
-		rows = append(rows, bottom)
-	}
-	for len(rows) < totalHeight {
-		rows = append(rows[:len(rows)-1], panelRow("", innerWidth), bottom)
-	}
+	rows = append(rows, panelRow("", width), m.panelBottomBorder(width, visibleLines, lipgloss.Height(content)))
 
 	return strings.Join(rows, "\n")
 }
 
-func (m Model) panelBottomBorder(width, visibleLines int) string {
-	totalLines := lipgloss.Height(m.renderContent(width))
+func (m Model) panelBottomBorder(width, visibleLines, totalLines int) string {
 	if totalLines <= visibleLines {
 		return borderLine("╰", "╯", width)
 	}

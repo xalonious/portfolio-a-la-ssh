@@ -51,17 +51,16 @@ func main() {
 		wish.WithMiddleware(
 			bm.Middleware(func(session ssh.Session) (tea.Model, []tea.ProgramOption) {
 				width, height := initialSize(session)
-
-				ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-				defer cancel()
-				loadedProjects, loadErr := projectRepository.Load(ctx)
-				if loadErr != nil {
-					log.Printf("could not load published projects database=%q: %v", databasePath, loadErr)
+				loadProjects := func() ([]content.Project, error) {
+					ctx, cancel := context.WithTimeout(session.Context(), 8*time.Second)
+					defer cancel()
+					loaded, err := projectRepository.Load(ctx)
+					if err != nil {
+						log.Printf("could not load published projects database=%q: %v", databasePath, err)
+					}
+					return loaded, err
 				}
-
-				portfolio := content.Data
-				portfolio.Projects = loadedProjects
-				return ui.New(width, height, portfolio, loadErr), []tea.ProgramOption{tea.WithAltScreen()}
+				return ui.New(width, height, content.Data, loadProjects), []tea.ProgramOption{tea.WithAltScreen()}
 			}),
 			connectionLogger(achievementTracker),
 		),

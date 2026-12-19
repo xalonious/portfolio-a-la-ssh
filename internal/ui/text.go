@@ -88,20 +88,6 @@ func applyScroll(content string, offset, maxLines int) string {
 	return strings.Join(lines[offset:offset+maxLines], "\n")
 }
 
-func fitLines(content string, lineCount int) string {
-	if lineCount < 1 {
-		lineCount = 1
-	}
-	lines := strings.Split(content, "\n")
-	if len(lines) > lineCount {
-		lines = lines[:lineCount]
-	}
-	for len(lines) < lineCount {
-		lines = append(lines, "")
-	}
-	return strings.Join(lines, "\n")
-}
-
 func min(a, b int) int {
 	if a < b {
 		return a

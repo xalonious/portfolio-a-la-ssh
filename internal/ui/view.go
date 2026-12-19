@@ -11,6 +11,9 @@ func (m Model) View() string {
 		return ""
 	}
 
+	if m.exiting {
+		return m.renderFarewell()
+	}
 	if !m.introDone {
 		return m.renderIntro()
 	}
@@ -26,57 +29,32 @@ func (m Model) View() string {
 func (m Model) renderLayout() string {
 	header := m.renderHeader()
 	tabs := m.renderTabs()
+	bodyHeight := m.panelHeight(header, tabs)
+	body := m.renderPanel(m.panelWidth(), bodyHeight)
 
-	used := lipgloss.Height(header) + lipgloss.Height(tabs)
-	bodyHeight := m.height - used - 2
-	if bodyHeight < 6 {
-		bodyHeight = 6
+	if m.hasMascotSidebar() {
+		decor := m.renderDecor(bodyHeight, 22)
+		body = lipgloss.JoinHorizontal(lipgloss.Top, decor, bgSpaces(2, bodyHeight), body)
 	}
-
-	if m.width < 82 {
-		return m.renderNarrowLayout(header, tabs, bodyHeight)
-	}
-	return m.renderWideLayout(header, tabs, bodyHeight)
-}
-
-func (m Model) renderWideLayout(header, tabs string, bodyHeight int) string {
-	leftWidth := 22
-	gap := 2
-	contentOuterWidth := m.width - leftWidth - gap - 5
-	if contentOuterWidth < 42 {
-		contentOuterWidth = 42
-	}
-
-	innerWidth := contentOuterWidth - 6
-	innerLines := bodyHeight - 4
-	if innerLines < 1 {
-		innerLines = 1
-	}
-
-	content := applyScroll(m.renderContent(innerWidth), m.scrollOffset, innerLines)
-	panel := m.renderPanel(content, innerWidth, innerLines, bodyHeight)
-	decor := m.renderDecor(bodyHeight, leftWidth)
-	body := lipgloss.JoinHorizontal(lipgloss.Top, decor, bgSpaces(gap, bodyHeight), panel)
 
 	layout := lipgloss.JoinVertical(lipgloss.Left, header, tabs, body)
 	return lipgloss.NewStyle().PaddingLeft(2).Render(layout)
 }
 
-func (m Model) renderNarrowLayout(header, tabs string, bodyHeight int) string {
-	innerWidth := m.width - 10
-	if innerWidth < 24 {
-		innerWidth = 24
+func (m Model) panelWidth() int {
+	if m.hasMascotSidebar() {
+		return m.width - 22 - 2 - 5 - 6
 	}
+	return max(24, m.width-10)
+}
 
-	innerLines := bodyHeight - 4
-	if innerLines < 1 {
-		innerLines = 1
-	}
+func (m Model) hasMascotSidebar() bool {
+	return m.width >= 78 && m.height >= 19
+}
 
-	content := applyScroll(m.renderContent(innerWidth), m.scrollOffset, innerLines)
-	panel := m.renderPanel(content, innerWidth, innerLines, bodyHeight)
-	layout := lipgloss.JoinVertical(lipgloss.Left, header, tabs, panel)
-	return lipgloss.NewStyle().PaddingLeft(2).Render(layout)
+func (m Model) panelHeight(header, tabs string) int {
+	used := lipgloss.Height(header) + lipgloss.Height(tabs)
+	return max(6, m.height-used-2)
 }
 
 func (m Model) paintViewport(body string) string {

@@ -18,8 +18,8 @@ func (m Model) renderDecor(height, width int) string {
 		}
 	}
 
-	drawStars(grid, m.frame)
-	drawCat(grid, m.frame)
+	drawStars(grid, m.frame, m.motion)
+	drawCat(grid, m.motion.sidebarMascot(m.frame))
 
 	lines := make([]string, rows)
 	for y, row := range grid {
@@ -33,7 +33,7 @@ func (m Model) renderDecor(height, width int) string {
 		Render(strings.Join(lines, "\n"))
 }
 
-func drawStars(grid [][]rune, frame int) {
+func drawStars(grid [][]rune, frame int, a motion) {
 	rows := len(grid)
 	if rows == 0 {
 		return
@@ -50,17 +50,31 @@ func drawStars(grid [][]rune, frame int) {
 			} else {
 				grid[y][x] = '.'
 			}
+			if a.started.IsZero() || a.swat.direction != 0 {
+				continue
+			}
+			head := a.sweepColumn(cols, y*sweepSkew/max(1, rows-1))
+			behind := (x - head) * a.direction
+			if behind >= 0 && behind < 5 {
+				grid[y][x] = '✦'
+				for step := 1; step <= min(3, 5-behind); step++ {
+					tail := x + step*a.direction
+					if tail < 0 || tail >= cols || grid[y][tail] != ' ' {
+						break
+					}
+					grid[y][tail] = '─'
+				}
+			}
 		}
 	}
 }
 
-func drawCat(grid [][]rune, frame int) {
+func drawCat(grid [][]rune, cat []string) {
 	rows := len(grid)
 	if rows == 0 {
 		return
 	}
 	cols := len(grid[0])
-	cat := mascotFrame(frame)
 	startY := rows/2 - len(cat)/2
 	if startY < 2 {
 		startY = 2
@@ -71,20 +85,15 @@ func drawCat(grid [][]rune, frame int) {
 	}
 
 	for i, line := range cat {
-		drawText(grid, startY+i, strings.Repeat(" ", startX)+line)
-	}
-}
-
-func drawText(grid [][]rune, y int, text string) {
-	if y < 0 || y >= len(grid) {
-		return
-	}
-	for x, ch := range []rune(text) {
-		if x >= len(grid[y]) {
-			return
+		y := startY + i
+		if y >= rows {
+			break
 		}
-		if ch != ' ' {
-			grid[y][x] = ch
+		left := len(line) - len(strings.TrimLeft(line, " "))
+		for x, ch := range []rune(strings.TrimSpace(line)) {
+			if col := startX + left + x; col < cols {
+				grid[y][col] = ch
+			}
 		}
 	}
 }

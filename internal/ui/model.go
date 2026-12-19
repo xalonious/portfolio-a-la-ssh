@@ -26,10 +26,14 @@ type Model struct {
 	cursor       int
 	frame        int
 	introDone    bool
+	exiting      bool
+	motion       motion
+	motionID     uint64
 	detailOpen   bool
 	scrollOffset int
 	listOffset   int
 	portfolio    content.Portfolio
+	loadProjects func() ([]content.Project, error)
 	projectsErr  bool
 	presence     presence.Presence
 	hasPresence  bool
@@ -47,17 +51,18 @@ var tabs = []tab{
 	{Full: "Contact", Short: "Contact"},
 }
 
-func New(width, height int, portfolio content.Portfolio, projectsErr error) Model {
+func New(width, height int, portfolio content.Portfolio, loadProjects func() ([]content.Project, error)) Model {
 	return Model{
-		width:       width,
-		height:      height,
-		portfolio:   portfolio,
-		projectsErr: projectsErr != nil,
+		width:        width,
+		height:       height,
+		motion:       newMotion(introDuration, 1, nil),
+		portfolio:    portfolio,
+		loadProjects: loadProjects,
 	}
 }
 
 func (m Model) Init() tea.Cmd {
-	return tea.Batch(tick(), fetchPresence())
+	return tea.Batch(tick(), m.tickMotion(), fetchPresence(), m.fetchProjects())
 }
 
 type tickMsg time.Time
@@ -65,6 +70,21 @@ type presenceTickMsg time.Time
 type presenceMsg struct {
 	presence presence.Presence
 	err      error
+}
+
+type projectsMsg struct {
+	projects []content.Project
+	err      error
+}
+
+func (m Model) fetchProjects() tea.Cmd {
+	if m.loadProjects == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		projects, err := m.loadProjects()
+		return projectsMsg{projects: projects, err: err}
+	}
 }
 
 func tick() tea.Cmd {
@@ -107,12 +127,21 @@ func (m *Model) resetForSection() {
 	m.listOffset = 0
 }
 
-func (m *Model) nextSection() {
-	m.active = (m.active + 1) % section(len(tabs))
+func (m *Model) switchSection(direction int) tea.Cmd {
+	previous := m.active
+	spans := m.tabSpans()
+	from := m.tabHighlight(spans)
+	outgoing := m.capturePanel()
+	m.active = (m.active + section(direction) + section(len(tabs))) % section(len(tabs))
 	m.resetForSection()
-}
-
-func (m *Model) previousSection() {
-	m.active = (m.active - 1 + section(len(tabs))) % section(len(tabs))
-	m.resetForSection()
+	cmd := m.animatePanel(tabDuration, direction, outgoing)
+	if cmd != nil {
+		swatDirection := 1
+		target := spans[m.active]
+		if target.left < from.left || (target.left == from.left && m.active < previous) {
+			swatDirection = -1
+		}
+		m.motion.swat = tabSwat{from: from, direction: swatDirection}
+	}
+	return cmd
 }
