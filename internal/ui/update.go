@@ -140,6 +140,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.portfolio.Projects = msg.projects
 		m.projectsErr = msg.err != nil
 
+	case profileMsg:
+		m.loadProfile = nil
+		m.portfolio.Profile = msg.profile
+		m.profileErr = msg.err != nil
+		m.clampScrollOffset()
+
 	case presenceTickMsg:
 		return m, fetchPresence()
 

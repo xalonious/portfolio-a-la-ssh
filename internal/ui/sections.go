@@ -2,15 +2,19 @@ package ui
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func (m Model) renderContent(width int) string {
 	switch m.active {
 	case aboutSection:
 		return m.renderAbout(width)
+	case careerSection:
+		return m.renderCareer(width)
 	case projectsSection:
 		if m.detailOpen {
 			return m.renderProjectDetail(width)
@@ -43,9 +47,14 @@ func (m Model) renderAbout(width int) string {
 	b.WriteString("\n")
 	b.WriteString(sectionTitle("Primary stack"))
 	b.WriteString("\n")
-	b.WriteString(renderTags(m.portfolio.TechGroups[0].Items[:5], width))
-	b.WriteString("\n")
-	b.WriteString(renderTags([]string{"Prisma", "MySQL"}, width))
+	switch status := m.profileStatus(); {
+	case status != "":
+		b.WriteString(status)
+	case len(m.portfolio.Profile.PrimaryStack) == 0:
+		b.WriteString(dimStyle.Render("No primary technologies are published yet."))
+	default:
+		b.WriteString(renderTags(m.portfolio.Profile.PrimaryStack, width))
+	}
 	return b.String()
 }
 
@@ -54,8 +63,7 @@ func (m Model) renderProjects(width int) string {
 	b.WriteString(sectionTitle("Selected work"))
 	b.WriteString("\n")
 	if m.loadProjects != nil {
-		pulse := [...]string{"▄▂▁", "▂▄▂", "▁▂▄", "▁▁▂", "▁▁▁", "▂▁▁"}
-		b.WriteString(dimStyle.Render("Loading published projects") + " " + accentStyle.Render(pulse[(m.frame/2)%len(pulse)]))
+		b.WriteString(m.loadingPulse("Loading published projects"))
 		return b.String()
 	}
 
@@ -185,17 +193,51 @@ func (m Model) renderProjectDetail(width int) string {
 	return b.String()
 }
 
+var technologyCategoryColor = regexp.MustCompile("^#[0-9A-Fa-f]{6}$")
+
 func (m Model) renderStack(width int) string {
 	var b strings.Builder
 	b.WriteString(sectionTitle("Tools of the trade"))
 	b.WriteString("\n\n")
-	for _, group := range m.portfolio.TechGroups {
-		b.WriteString(labelStyle.Render(group.Name))
+	if status := m.profileStatus(); status != "" {
+		return b.String() + status
+	}
+	groups := m.portfolio.Profile.TechGroups
+	if len(groups) == 0 {
+		return b.String() + dimStyle.Render("No technologies are published in the stack yet.")
+	}
+	for i, group := range groups {
+		if i > 0 {
+			b.WriteString("\n\n")
+		}
+		style := labelStyle
+		if technologyCategoryColor.MatchString(group.Color) {
+			style = style.Foreground(lipgloss.Color(group.Color))
+		}
+		b.WriteString(style.Render(ansi.Wrap(group.Name, width, "")))
 		b.WriteString("\n")
-		b.WriteString(renderTags(group.Items, width))
-		b.WriteString("\n\n")
+		names := make([]string, 0, len(group.Technologies))
+		for _, technology := range group.Technologies {
+			names = append(names, technology.Name)
+		}
+		b.WriteString(renderTags(names, width))
 	}
 	return b.String()
+}
+
+func (m Model) profileStatus() string {
+	if m.loadProfile != nil {
+		return m.loadingPulse("Loading published profile")
+	}
+	if m.profileErr {
+		return dimStyle.Render("Profile temporarily unavailable.")
+	}
+	return ""
+}
+
+func (m Model) loadingPulse(message string) string {
+	pulse := [...]string{"▄▂▁", "▂▄▂", "▁▂▄", "▁▁▂", "▁▁▁", "▂▁▁"}
+	return dimStyle.Render(message) + " " + accentStyle.Render(pulse[(m.frame/2)%len(pulse)])
 }
 
 func (m Model) renderContact(width int) string {

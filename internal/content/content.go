@@ -13,20 +13,15 @@ type Project struct {
 	Tech        []string
 }
 
-type TechGroup struct {
-	Name  string
-	Items []string
-}
-
 type Portfolio struct {
-	Handle     string
-	Domain     string
-	Role       string
-	Story      []string
-	Focus      []string
-	Projects   []Project
-	TechGroups []TechGroup
-	Contact    []Link
+	Handle   string
+	Domain   string
+	Role     string
+	Story    []string
+	Focus    []string
+	Projects []Project
+	Profile  Profile
+	Contact  []Link
 }
 
 var Data = Portfolio{
@@ -44,12 +39,6 @@ var Data = Portfolio{
 		"API Design & Architecture",
 		"Self-Hosted Infrastructure",
 		"Automation & Integrations",
-	},
-	TechGroups: []TechGroup{
-		{Name: "Frontend", Items: []string{"React", "Next.js", "TypeScript", "TailwindCSS", "JavaScript", "CSS", "HTML", "Electron"}},
-		{Name: "Backend", Items: []string{"Node.js", "Express", "Java", "C#", ".NET", "Python", "Go", "Prisma", "MySQL", "MongoDB"}},
-		{Name: "Infrastructure", Items: []string{"Docker", "Nginx", "Linux", "Bash"}},
-		{Name: "Tools", Items: []string{"Git", "GitHub"}},
 	},
 	Contact: []Link{
 		{Label: "Web", URL: "https://whoisxander.dev"},

@@ -20,6 +20,7 @@ import (
 
 	"github.com/xalonious/portfolio-a-la-ssh/internal/achievements"
 	"github.com/xalonious/portfolio-a-la-ssh/internal/content"
+	"github.com/xalonious/portfolio-a-la-ssh/internal/profile"
 	"github.com/xalonious/portfolio-a-la-ssh/internal/projects"
 	"github.com/xalonious/portfolio-a-la-ssh/internal/ui"
 )
@@ -45,6 +46,8 @@ func main() {
 		log.Default(),
 	)
 
+	profileRepository := profile.NewSQLiteRepository(databasePath, log.Default())
+
 	server, err := wish.NewServer(
 		wish.WithAddress(address),
 		wish.WithHostKeyPath(hostKeyPath),
@@ -60,7 +63,16 @@ func main() {
 					}
 					return loaded, err
 				}
-				return ui.New(width, height, content.Data, loadProjects), []tea.ProgramOption{tea.WithAltScreen()}
+				loadProfile := func() (content.Profile, error) {
+					ctx, cancel := context.WithTimeout(session.Context(), 8*time.Second)
+					defer cancel()
+					loaded, err := profileRepository.Load(ctx)
+					if err != nil {
+						log.Printf("could not load published profile database=%q: %v", databasePath, err)
+					}
+					return loaded, err
+				}
+				return ui.New(width, height, content.Data, loadProjects, loadProfile), []tea.ProgramOption{tea.WithAltScreen()}
 			}),
 			connectionLogger(achievementTracker),
 		),

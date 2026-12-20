@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func sectionTitle(title string) string {
@@ -15,7 +16,7 @@ func renderTags(tags []string, width int) string {
 	var lines []string
 	var current string
 	for _, tag := range tags {
-		rendered := tagStyle.Render(tag)
+		rendered := tagStyle.Render(ansi.Truncate(tag, max(1, width-2), "…"))
 		next := rendered
 		if current != "" {
 			next = current + " " + rendered

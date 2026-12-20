@@ -14,6 +14,7 @@ type section int
 
 const (
 	aboutSection section = iota
+	careerSection
 	projectsSection
 	stackSection
 	contactSection
@@ -35,34 +36,39 @@ type Model struct {
 	portfolio    content.Portfolio
 	loadProjects func() ([]content.Project, error)
 	projectsErr  bool
+	loadProfile  func() (content.Profile, error)
+	profileErr   bool
 	presence     presence.Presence
 	hasPresence  bool
 }
 
 type tab struct {
-	Full  string
-	Short string
+	Full    string
+	Short   string
+	Minimal string
 }
 
 var tabs = []tab{
-	{Full: "About", Short: "About"},
-	{Full: "Projects", Short: "Work"},
-	{Full: "Stack", Short: "Stack"},
-	{Full: "Contact", Short: "Contact"},
+	{Full: "About", Short: "About", Minimal: "A"},
+	{Full: "Experience", Short: "Career", Minimal: "E"},
+	{Full: "Projects", Short: "Work", Minimal: "P"},
+	{Full: "Stack", Short: "Stack", Minimal: "S"},
+	{Full: "Contact", Short: "Contact", Minimal: "C"},
 }
 
-func New(width, height int, portfolio content.Portfolio, loadProjects func() ([]content.Project, error)) Model {
+func New(width, height int, portfolio content.Portfolio, loadProjects func() ([]content.Project, error), loadProfile func() (content.Profile, error)) Model {
 	return Model{
 		width:        width,
 		height:       height,
 		motion:       newMotion(introDuration, 1, nil),
 		portfolio:    portfolio,
 		loadProjects: loadProjects,
+		loadProfile:  loadProfile,
 	}
 }
 
 func (m Model) Init() tea.Cmd {
-	return tea.Batch(tick(), m.tickMotion(), fetchPresence(), m.fetchProjects())
+	return tea.Batch(tick(), m.tickMotion(), fetchPresence(), m.fetchProjects(), m.fetchProfile())
 }
 
 type tickMsg time.Time
@@ -84,6 +90,21 @@ func (m Model) fetchProjects() tea.Cmd {
 	return func() tea.Msg {
 		projects, err := m.loadProjects()
 		return projectsMsg{projects: projects, err: err}
+	}
+}
+
+type profileMsg struct {
+	profile content.Profile
+	err     error
+}
+
+func (m Model) fetchProfile() tea.Cmd {
+	if m.loadProfile == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		profile, err := m.loadProfile()
+		return profileMsg{profile: profile, err: err}
 	}
 }
 

@@ -22,7 +22,9 @@ ssh term.whoisxander.dev -p 2323
 - Responsive layout for different terminal sizes
 - Keyboard navigation with tabs, arrows, enter, escape, and quit controls
 - Project browser with detail views and scroll indicators
-- Read-only SQLite project catalog loaded from the Next.js CMS for each new SSH session
+- Read-only SQLite projects and profile content loaded from the Next.js CMS for each new SSH session
+- CMS-managed primary stack in About and dynamic technology categories in Stack
+- Experience & Education tab with career history, selected achievements and education
 - OSC 8 terminal hyperlinks where supported
 - Custom terminal styling inspired by the web portfolio
 - Animated sidebar mascot

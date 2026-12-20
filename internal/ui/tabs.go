@@ -18,22 +18,39 @@ type tabSpan struct {
 	right int
 }
 
-func (m Model) tabLabel(i int) string {
-	switch {
-	case m.width < 46:
-		return strings.ToUpper(tabs[i].Short[:1])
-	case m.width < 64:
-		return tabs[i].Short
-	default:
-		return tabs[i].Full
+func (m Model) tabLayout() (labels []string, padding int) {
+	labels = make([]string, len(tabs))
+	width := m.width - 2
+	total := 0
+	for i, tab := range tabs {
+		labels[i] = tab.Full
+		total += lipgloss.Width(tab.Full) + 5
 	}
+	if total <= width {
+		return labels, 2
+	}
+
+	total = 0
+	for i, tab := range tabs {
+		labels[i] = tab.Short
+		total += lipgloss.Width(tab.Short) + 3
+	}
+	if total <= width {
+		return labels, 1
+	}
+
+	for i, tab := range tabs {
+		labels[i] = tab.Minimal
+	}
+	return labels, 2
 }
 
 func (m Model) tabSpans() []tabSpan {
-	spans := make([]tabSpan, len(tabs))
+	labels, padding := m.tabLayout()
+	spans := make([]tabSpan, len(labels))
 	left := 0
-	for i := range tabs {
-		right := left + lipgloss.Width(m.tabLabel(i)) + 4
+	for i, label := range labels {
+		right := left + lipgloss.Width(label) + 2*padding
 		spans[i] = tabSpan{left: left, right: right}
 		left = right + 1
 	}
@@ -55,14 +72,15 @@ func (m Model) tabHighlight(spans []tabSpan) tabSpan {
 }
 
 func (m Model) renderTabs() string {
+	labels, padding := m.tabLayout()
 	if m.motion.swat.direction == 0 || m.motion.progress >= swatLand {
 		names := make([]string, len(tabs))
-		for i := range tabs {
+		for i, label := range labels {
 			style := inactiveTabStyle
 			if section(i) == m.active {
 				style = activeTabStyle
 			}
-			names[i] = style.Render(m.tabLabel(i))
+			names[i] = style.Padding(0, padding).Render(label)
 		}
 		return lipgloss.JoinHorizontal(lipgloss.Top, names...)
 	}
@@ -70,8 +88,9 @@ func (m Model) renderTabs() string {
 	spans := m.tabSpans()
 	highlight := m.tabHighlight(spans)
 	var rail strings.Builder
-	for i := range tabs {
-		rail.WriteString("  " + m.tabLabel(i) + "   ")
+	side := strings.Repeat(" ", padding)
+	for _, label := range labels {
+		rail.WriteString(side + label + side + " ")
 	}
 	cells := []rune(rail.String())
 
