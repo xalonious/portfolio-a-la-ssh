@@ -12,7 +12,7 @@ Built with Go, Bubble Tea, Lip Gloss, and Wish.
 portfolio-a-la-ssh runs a small SSH server that opens directly into a polished keyboard driven TUI portfolio. It is not a fake command shell, visitors can tab through sections, browse projects, open details, and find contact links from inside their terminal.
 
 ```bash
-ssh term.whoisxander.dev -p 2323
+ssh -p 2323 portfolio@term.whoisxander.dev
 ```
 
 ## Features

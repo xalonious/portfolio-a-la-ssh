@@ -17,6 +17,7 @@ import (
 	bm "github.com/charmbracelet/wish/bubbletea"
 	"github.com/joho/godotenv"
 	"github.com/muesli/termenv"
+	gossh "golang.org/x/crypto/ssh"
 
 	"github.com/xalonious/portfolio-a-la-ssh/internal/achievements"
 	"github.com/xalonious/portfolio-a-la-ssh/internal/content"
@@ -80,6 +81,18 @@ func main() {
 	if err != nil {
 		log.Fatalf("could not create SSH server: %v", err)
 	}
+	server.ServerConfigCallback = func(_ ssh.Context) *gossh.ServerConfig {
+		return &gossh.ServerConfig{
+			NoClientAuth: true,
+			NoClientAuthCallback: func(conn gossh.ConnMetadata) (*gossh.Permissions, error) {
+				username := conn.User()
+				if username == "portfolio" || achievements.IsVisitorToken(username) {
+					return nil, nil
+				}
+				return nil, errors.New("invalid portfolio username")
+			},
+		}
+	}
 	server.SessionRequestCallback = func(session ssh.Session, requestType string) bool {
 		_, _, hasPTY := session.Pty()
 		return requestType == "shell" && hasPTY
@@ -140,11 +153,6 @@ func connectionLogger(recorder connectionRecorder) wish.Middleware {
 	return func(next ssh.Handler) ssh.Handler {
 		return func(session ssh.Session) {
 			term := terminalName(session)
-			if session.User() == "root" && term == "" {
-				_ = session.Exit(1)
-				_ = session.Close()
-				return
-			}
 			startedAt := time.Now()
 			username := session.User()
 			tracked := achievements.IsVisitorToken(username)
